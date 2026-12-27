@@ -95,13 +95,23 @@ export function initLangPicker({ tagsEl, searchEl, dropdownEl, hiddenEl, languag
     clearTimeout(hideTimer);
     renderDropdown(searchEl.value);
   });
+  // Choosing a language or pressing Escape closes the list but keeps focus here.
+  searchEl.addEventListener('click', () => {
+    if (dropdownEl.hidden) renderDropdown(searchEl.value);
+  });
   // Wait a moment so a click on a suggestion still lands before the list hides.
   searchEl.addEventListener('blur', () => {
     hideTimer = setTimeout(() => { dropdownEl.hidden = true; }, 150);
   });
   searchEl.addEventListener('keydown', (e) => {
-    // The Enter that confirms an IME composition must not pick a suggestion.
-    if (dropdownEl.hidden || e.isComposing) return;
+    // Leave the arrow keys and Enter to the input method during composition.
+    if (e.isComposing) return;
+    if (dropdownEl.hidden) {
+      // Preserve text selection and other browser shortcuts.
+      if (e.key !== 'ArrowDown' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      renderDropdown(searchEl.value);
+      if (dropdownEl.hidden) return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       moveFocus(Math.min(focusedIndex + 1, matches.length - 1));

@@ -145,6 +145,40 @@ assert.deepEqual(matchLanguages(LANGUAGES, new Set(), 'zzz'), [], 'no match');
   assert.deepEqual(hiddenCodes(els), ['en']);
 }
 
+// Focus stays in the search box after a choice. Pick again without typing or tabbing away.
+{
+  const els = createPicker();
+  const { focus, keydown } = els.searchEl.handlers;
+  focus();
+  keydown(key('ArrowDown'));
+  keydown(key('Enter'));
+  assert.equal(els.dropdownEl.hidden, true);
+
+  keydown(key('ArrowDown', { isComposing: true }));
+  assert.equal(els.dropdownEl.hidden, true, 'composition does not reopen suggestions');
+  keydown(key('ArrowDown'));
+  assert.equal(els.dropdownEl.hidden, false, 'ArrowDown reopens suggestions after a choice');
+  keydown(key('Enter'));
+  assert.deepEqual(hiddenCodes(els), ['de', 'en'], 'the next suggestion excludes the prior choice');
+}
+
+// Escape closes the list without moving focus or changing the query.
+{
+  const els = createPicker();
+  els.searchEl.value = 'fr';
+  els.searchEl.handlers.input();
+  els.searchEl.handlers.keydown(key('Escape'));
+  for (const modifier of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey']) {
+    const down = { ...key('ArrowDown'), [modifier]: true };
+    els.searchEl.handlers.keydown(down);
+    assert.equal(down.prevented, false, `leave ${modifier}+ArrowDown to the browser`);
+    assert.equal(els.dropdownEl.hidden, true);
+  }
+  els.searchEl.handlers.click();
+  assert.equal(els.dropdownEl.hidden, false, 'clicking the focused search box reopens suggestions');
+  assert.deepEqual(els.dropdownEl.children.map((item) => item.textContent), ['French (fr)']);
+}
+
 // Tab away and quickly back: the old blur must not close the reopened list.
 {
   mock.timers.enable({ apis: ['setTimeout'] });
